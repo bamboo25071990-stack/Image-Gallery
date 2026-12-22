@@ -1,16 +1,16 @@
-name: Build Android APK
+name: Build KhlangPhap APK
 
 on:
+  workflow_dispatch:
   push:
     branches: [ "main", "master" ]
-  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -19,16 +19,293 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.5'
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Create project files
+        run: |
+          rm -rf app settings.gradle build.gradle gradle.properties gradlew gradle
+          mkdir -p app/src/main/java/com/example/photostoragecalc
+          mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/res/values
+          mkdir -p gradle/wrapper
+
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "PhotoStorageCalc"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.3.2' apply false
+              id 'org.jetbrains.kotlin.android' version '1.9.23' apply false
+          }
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
+          }
+
+          android {
+              namespace 'com.example.photostoragecalc'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId "com.example.photostoragecalc"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          }
+
+          dependencies {
+              implementation 'androidx.core:core-ktx:1.12.0'
+              implementation 'androidx.appcompat:appcompat:1.6.1'
+              implementation 'com.google.android.material:material:1.11.0'
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:allowBackup="true"
+                  android:label="คลังภาพ"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">คลังภาพ</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/activity_main.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:padding="24dp"
+              android:background="#F8F9FA">
+
+              <TextView
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="คลังภาพ"
+                  android:textSize="28sp"
+                  android:textStyle="bold"
+                  android:textColor="#1A73E8"
+                  android:gravity="center"
+                  android:layout_marginBottom="24dp" />
+
+              <TextView
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="จำนวนภาพ (ภาพ)"
+                  android:textSize="16sp"
+                  android:textStyle="bold"
+                  android:textColor="#202124" />
+
+              <EditText
+                  android:id="@+id/etImageCount"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:hint="กรอกจำนวนเต็ม 1 - 1,000 ภาพ"
+                  android:inputType="number"
+                  android:padding="12dp"
+                  android:background="@android:drawable/edit_text"
+                  android:layout_marginTop="6dp"
+                  android:layout_marginBottom="16dp" />
+
+              <TextView
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="ขนาดต่อภาพ (MB)"
+                  android:textSize="16sp"
+                  android:textStyle="bold"
+                  android:textColor="#202124" />
+
+              <EditText
+                  android:id="@+id/etImageSize"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:hint="กรอกจำนวนเต็ม 1 - 1,000 MB"
+                  android:inputType="number"
+                  android:padding="12dp"
+                  android:background="@android:drawable/edit_text"
+                  android:layout_marginTop="6dp"
+                  android:layout_marginBottom="24dp" />
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:orientation="horizontal"
+                  android:layout_marginBottom="24dp">
+
+                  <Button
+                      android:id="@+id/btnCalculate"
+                      android:layout_width="0dp"
+                      android:layout_height="52dp"
+                      android:layout_weight="1"
+                      android:text="คำนวณ"
+                      android:textSize="16sp"
+                      android:backgroundTint="#1A73E8"
+                      android:textColor="#FFFFFF"
+                      android:layout_marginEnd="8dp" />
+
+                  <Button
+                      android:id="@+id/btnClear"
+                      android:layout_width="0dp"
+                      android:layout_height="52dp"
+                      android:layout_weight="1"
+                      android:text="ล้าง"
+                      android:textSize="16sp"
+                      android:backgroundTint="#5F6368"
+                      android:textColor="#FFFFFF"
+                      android:layout_marginStart="8dp" />
+              </LinearLayout>
+
+              <TextView
+                  android:id="@+id/tvResult"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="พื้นที่รวม: - MB"
+                  android:textSize="20sp"
+                  android:textStyle="bold"
+                  android:textColor="#137333"
+                  android:gravity="center"
+                  android:padding="20dp"
+                  android:background="#E8F0FE" />
+
+          </LinearLayout>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/example/photostoragecalc/MainActivity.kt
+          package com.example.photostoragecalc
+
+          import android.graphics.Color
+          import android.os.Bundle
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.appcompat.app.AppCompatActivity
+
+          class MainActivity : AppCompatActivity() {
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContentView(R.layout.activity_main)
+
+                  val etImageCount = findViewById<EditText>(R.id.etImageCount)
+                  val etImageSize = findViewById<EditText>(R.id.etImageSize)
+                  val btnCalculate = findViewById<Button>(R.id.btnCalculate)
+                  val btnClear = findViewById<Button>(R.id.btnClear)
+                  val tvResult = findViewById<TextView>(R.id.tvResult)
+
+                  btnCalculate.setOnClickListener {
+                      val countText = etImageCount.text.toString().trim()
+                      val sizeText = etImageSize.text.toString().trim()
+
+                      if (countText.isEmpty() || sizeText.isEmpty()) {
+                          clearOldResultAndAlert(tvResult, "กรุณากรอกข้อมูลให้ครบทั้ง 2 ช่อง")
+                          return@setOnClickListener
+                      }
+
+                      val count = countText.toIntOrNull()
+                      val size = sizeText.toIntOrNull()
+
+                      if (count == null || size == null) {
+                          clearOldResultAndAlert(tvResult, "กรุณากรอกเฉพาะตัวเลขจำนวนเต็มที่ถูกต้อง")
+                          return@setOnClickListener
+                      }
+
+                      if (count !in 1..1000 || size !in 1..1000) {
+                          clearOldResultAndAlert(tvResult, "ค่าต้องอยู่ระหว่าง 1 ถึง 1,000 เท่านั้น")
+                          return@setOnClickListener
+                      }
+
+                      val totalSpace = count.toLong() * size.toLong()
+                      tvResult.setTextColor(Color.parseColor("#137333"))
+                      tvResult.text = "พื้นที่รวม: $totalSpace MB"
+                  }
+
+                  btnClear.setOnClickListener {
+                      etImageCount.text.clear()
+                      etImageSize.text.clear()
+                      tvResult.setTextColor(Color.parseColor("#137333"))
+                      tvResult.text = "พื้นที่รวม: - MB"
+                      etImageCount.requestFocus()
+                  }
+              }
+
+              private fun clearOldResultAndAlert(tvResult: TextView, message: String) {
+                  tvResult.setTextColor(Color.parseColor("#D93025"))
+                  tvResult.text = "พื้นที่รวม: - MB\n($message)"
+                  Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+              }
+          }
+          EOF
+
+      - name: Setup Gradle Wrapper
+        run: gradle wrapper --gradle-version 8.7 --distribution-type bin
 
       - name: Build Debug APK
-        run: gradle assembleDebug
+        run: ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KhlangPhap-App-APK
+          name: KhlangPhap-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
